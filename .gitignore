@@ -1,0 +1,39 @@
+# OS & Python
+.DS_Store
+__pycache__/
+*.py[cod]
+*.log
+.claude/
+
+# Heavy intermediate training checkpoints & caches
+experiments/**/*.pt
+experiments/**/*.pth
+experiments/**/*.npz
+experiments/**/*.ckpt
+experiments/**/probe_*.py
+experiments/**/teachers_*
+
+# Legacy pre-Round-6 renders (keep only the 6 flagship MP4s + preview GIF + pareto_frontier.png)
+renders/golf_*
+renders/hq_*
+renders/r2_*
+renders/smolnerf_463b.mp4
+renders/smolnerf_487b.mp4
+renders/smolnerf_605b_reservoir.mp4
+renders/smolnerf_832b.mp4
+renders/smolnerf_2241b.mp4
+renders/smolnerf_2570b.mp4
+renders/smolnerf_3060b.mp4
+renders/smolnerf_7266b_subpng.mp4
+renders/smolnerf_24436b_studio.mp4
+renders/smolnerf_nosym_*.mp4
+renders/smolnerf_showcase.mp4
+renders/smolnerf_editorial_v1_28s.mp4
+
+# LaTeX build artifacts
+paper/*.aux
+paper/*.out
+paper/*.toc
+paper/*.fls
+paper/*.fdb_latexmk
+paper/*.synctex.gz

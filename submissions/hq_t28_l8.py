@@ -1,0 +1,11 @@
+from numpy import*
+a=r_[*rb"""=7-R`?U{`My8RB,Q^mQ/%[E*BCST\=OuTLhMU@bMU6`6HY]9G)yIBOT!TXf3Nb_MKHVlwAT&J'~]A#Na(W2!O3yeb$9]ci>}E/m_n&WWp\+JL+$\+P7FgRNn>`zYs_ !JK3jKH\R:nVi%\wAW;KHz`a{>?P~LJGGDDQsl]/LmTJZTN\oou3,e"*]cgNr/I.|UM?9j*RWWJa)>U_q\iB()O)]]B[[lOa?(aTNhMwZM1SMR])<n^cbDaYG3ueYi,aRj^e"lOm0X4HM-_WcKRMQ^CJT>oGZDP5;9|zLRDZC>P>~UTBN&V]gwT+\R`CKc\+ooQTyRCwQ{p $VM^gUhcSc+@ptP!B<IyO2q_lRRCv`w|Mr:cE]U$7!~BK<N2c7QK)oMpN~7saQSF9F0\L+L<@;P?09}<OYksWLOca $&Egl,/^?S9L(I@QNKR@4Qq4-6[a)* tgd=kX<8R(ndR;$kJgE~C?cM4:SEIRRBXBKSEIaSEPMYKONOcT`HKSX[DR:CC;PJRUW8<cT\HPMZCUJS?<W>DE6LFNNFTaWL6ZWAVU=RAXlbBWVdWII@07e[MWRL^`NCkVRi^RK<MjSY?iDTXXFJG[ahUAG@:kCB>@eafKf>khhrZbQ^PN=R4_d?;`WW0eO9j`LKQUaeCVM`KrLGOReELMMWFLdNLQKOV<D-VcBR?DM@\T[Q>eVf:;G\XPLZWIH9OdN\\O<l=cDIEC;_]NYDKVY>^I5YrWEQK^t@eNHR:ZZJIJBRaS`QiEEFZWVIc\E9HUKRNTBLV2QM:<JnFMfAdEHTdQ8>LSEdNKYaJj\EDVG>[aY?AJGDI[jLF'4cOZ abm0KRuK=TW:G^OOLR]YK`JGRJGEQFH7VXAQ[SM_F4UGLaV6_A\=\j@bU)T^aGJEUIDZ`NbBL5FHTJYLaRQ_2WCZaXC\U[Ga_M.USKOHU0gCLYiLUPGS4iTOZQfM8;?DTjQNHPdCiUaR8d9ERR2Wgc17T6ONUYYBUKIM^JcX?>TPHV<W[Y=LAk3ELPPHNI:MLFPSGZ@AFLKQ1fHX[lHBJASQ=HjN`L^dPSMDFB3VRWHJX;XTFY\FZCdZFPmI_R]R/Q>AEWTRsUJmFOJCQP@BH?Vea-RK1;cQWe>NY<UW_PN<NSQe\[VXN=HMA^GHpgRJ0Sd`?!Oj>e8TYW23PjQY<c;RK-=4UEBW;;EB<_WIAOdII\3IDHQGTgHeKMShY;WNLPJX=ATAQhSXK]IR@>QFG^8?Yc?EJMV`7=_T^CSL;JCJ65c"""]-32
+u=a[:426].reshape(-1,3);v=u@[9025,95,1];I=(stack([v//925,v%925],-1).ravel()[:284]/462-1)*repeat([5.819,7.979,6.695,6.159],[84,84,112,4])
+B=((a[426:482]/47-1)*repeat([1.321,.5619],28)).reshape(-1,28)
+W=((a[482:]/47-1)*repeat([1.011],784)).reshape(1,28,28)
+i,j=mgrid[:100,:100];D=c_[j.ravel()-49.5,49.5-i.ravel()]
+def r(p,f):
+ q=p[:3];c=q[:,3];dr=c_[D/f,D[:,:1]*0-1]@q[:,:3].T;u=([-.68,-1.2,-.62]-c)/dr;v=([.68,1.2,1.06]-c)/dr;tn=maximum(minimum(u,v).max(-1),2.3);tf=maximum(minimum(maximum(u,v).min(-1),5.8),tn);s=(tf-tn)/64;t=tn[:,None]+(arange(64)+.5)*s[:,None];X=((c+dr[:,None]*t[:,:,None]-[0,0,.22])/[.68,1.2,.84]).reshape(-1,3)
+ h=g=sin(c_[X,abs(X)]@I[:168].reshape(6,28)+B[0])
+ for _ in' '*8:h=sin(h@W[0]+B[1]+g)
+ z=h@I[168:280].reshape(28,4)+I[280:];w=-diff(exp(-cumsum(logaddexp(0,z[:,0]).reshape(-1,64)*(s*linalg.norm(dr,2,-1))[:,None],-1)),1,-1,1);return(w[:,:,None]/(1+exp(-z[:,1:].reshape(-1,64,3)))).sum(1).reshape(100,100,3)

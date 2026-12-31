@@ -1,0 +1,12 @@
+from numpy import*
+a=r_[*rb"""<R1Ov8T5@KWMS~dRjaMt'^/N<GNT?VTF-JFSXn6LyY_Q,^.'FkRGx:U$!\e{S 4HI7X$}96wBP(]q?Ly?Q#jKGwjFy3cZkjvECR^1(V%h^W!P!5\o CEpS ):~q\#) !_LfYP@iPpSW:P\cTQ@aH6B]-OA%0C+gEf^P#g^ufj/sV8<Y|)tMia6IZfhHG:Is)W+(<pbRWlK2r@3an%9A/3Q|<[Q.YJmcto^&ef5XXx{S:fZ\7iRm_3`VSaxcQ7GfN0Dk:bOcQ^9'O(y\ xOYo]7"QK a"mLoNKcYN&\[1pN&c@,&L?"~gdOm<Py)MTy9BqO)%_1sOm(XxYM{~2bhMhUapeM{yNMiP56^/8NWC>X/MAVkX$PHe@"JLe|EKZMr&;3zN0BGn#Q-lHyjNa1L+pQ.*7*YNtVou"PHe %%M6zB4<>C9E&E,mMJSH6Jb2HAR\-: sXNJ\XLo#\@`U\Z/8rn7Ux8~SS-cdWff"\eGMg~-an50g>(tcRi9YFj {"5OH5[P?>>RF>J??NO&=8JH77HGX5-@<RH6PZ7GH8]dY!d-UR6Z8[6B>GHJ=.@k=A+4p\PQLT8GF/QKcBO^I5d6IRGQEZ?6[5PY,AI,4c[.@.74TG-TaaU8307fG6HY4f/S`I?/NT7OHR=X>d<-;FHP@=L5QZ*c66BPRf7S=T;/GdR=7S(fGTQd>GE[Hl8<NH6IHG /??A&>PE4C[?k\8C.IRJQX<SFea^MNT?-@RQ7OYFgW>KXMA5B2X9PRY3>\QA5R/EU>NR?j`>DPNSAS=>6ZFLY@PE7/@lXREZSc/Q=IBR[?B2MIOgI`HGF77J.=BfGJ@I?G[[eR?O[?H<QV/aVSh/\O`>A,3R<>[_?PX5PH@Q@S9<>N4AZQF?I;MK=PHPK@@XBM.%kG86$JJ[Q@6I$W>ASGD=RR`-cGkTN;8?$<NNL6@J3Z GGW%=G>BJ>SiRGGGP_9`9Q?:_J#S)I>?RPFCW0R5XFJO>TQ<W)H9CY0Lce5FI6'PF#bSI]_S8M@UZ1IDY?DAjT=gQ=GN>fg=7b>KG?FJ%G>"R#QZ.8HhQB9C,Qf?^F@/7RJ#Y=dK89S_PRb.JROPKll?3#5A='3=a/AZ-GN\d=H?+G3lQed<3dS6^FZaj9)BG?EJ8O=*1QZMgHIaa5.*W@UETISH+?QIF>I"d8Y??%R91\HZ.bR=HR-,Q8R%b8]X[6e;jSM,j@IaP@\?<\A8IQ7Kb-8?5.&6=SI6VH;V+@@o]VnIZ;=S[]Qd7Z5558F7P?>5F\E5\R@^c=N2%AlRZ>^9R#(8"""]-32
+u=a[:426].reshape(-1,3);v=u@[9025,95,1];I=(stack([v//925,v%925],-1).ravel()[:284]/462-1)*repeat([5.413,8.623,8.556,4.496],[84,84,112,4])
+B=((a[426:510]/47-1)*repeat([1.186,.5554,.6021],28)).reshape(-1,28)
+z=a[510:];W=((stack([z//9,z%9],-1).ravel()[:1568]/4-1)*repeat([.6602,.6513],784)).reshape(2,28,28)
+i,j=mgrid[:100,:100];D=c_[j.ravel()-49.5,49.5-i.ravel()]
+def r(p,f):
+ q=p[:3];c=q[:,3];dr=c_[D/f,D[:,:1]*0-1]@q[:,:3].T;u=([-.68,-1.2,-.62]-c)/dr;v=([.68,1.2,1.06]-c)/dr;tn=maximum(minimum(u,v).max(-1),2.3);tf=maximum(minimum(maximum(u,v).min(-1),5.8),tn);s=(tf-tn)/64;t=tn[:,None]+(arange(64)+.5)*s[:,None];X=((c+dr[:,None]*t[:,:,None]-[0,0,.22])/[.68,1.2,.84]).reshape(-1,3)
+ h=g=sin(c_[X,abs(X)]@I[:168].reshape(6,28)+B[0])
+ for k in range(2):
+   for _ in' '*3:h=sin(h@W[k]+B[1+k]+g)
+ z=h@I[168:280].reshape(28,4)+I[280:];w=-diff(exp(-cumsum(logaddexp(0,z[:,0]).reshape(-1,64)*(s*linalg.norm(dr,2,-1))[:,None],-1)),1,-1,1);return(w[:,:,None]/(1+exp(-z[:,1:].reshape(-1,64,3)))).sum(1).reshape(100,100,3)

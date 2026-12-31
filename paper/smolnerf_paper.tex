@@ -1,0 +1,301 @@
+\documentclass[10pt,twocolumn,letterpaper]{article}
+
+\usepackage[letterpaper,margin=0.62in,columnsep=0.22in]{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{amsmath,amssymb}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{upquote}
+\usepackage{hyperref}
+\usepackage{microtype}
+\usepackage{caption}
+
+\definecolor{accentRed}{HTML}{E5373B}
+\definecolor{accentBlue}{HTML}{2F5FE0}
+\definecolor{codeBg}{HTML}{F8FAFC}
+\definecolor{codeFrame}{HTML}{CBD5E1}
+\definecolor{codeText}{HTML}{0F172A}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=accentBlue,
+  citecolor=accentBlue,
+  urlcolor=accentBlue
+}
+
+\captionsetup{font=small,labelfont=bf,skip=4pt}
+\setlength{\textfloatsep}{8pt plus 2pt minus 2pt}
+\setlength{\dbltextfloatsep}{8pt plus 2pt minus 2pt}
+\setlength{\abovedisplayskip}{4pt}
+\setlength{\belowdisplayskip}{4pt}
+
+\lstdefinestyle{smolpy}{
+  backgroundcolor=\color{codeBg},
+  rulecolor=\color{codeFrame},
+  frame=single,
+  basicstyle=\ttfamily\scriptsize\color{codeText},
+  upquote=true,
+  breaklines=true,
+  breakatwhitespace=false,
+  showstringspaces=false,
+  columns=fullflexible,
+  keepspaces=true,
+  aboveskip=5pt,
+  belowskip=5pt,
+  xleftmargin=4pt,
+  xrightmargin=4pt
+}
+
+\title{\textbf{smolNeRF: Zero-Symmetry Printable-ASCII Neural Radiance Fields\\from 619 Bytes to 24.5 Kilobytes}}
+
+\author{
+  Mazeyar Moeini Feizabadi\\
+  {\tt\small mazy.moeini@gmail.com}
+}
+
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We present \textbf{smolNeRF}, a family of self-contained, printable-ASCII Python\,+\,NumPy programs that encode full 3D Neural Radiance Fields (NeRFs) on the Tiny-NeRF Lego benchmark ($100\times100$) with \emph{no external compression libraries} and \emph{no object-symmetry priors} (no \texttt{abs(x)} mirroring). Under an audit counting every byte of the executable script---code, decoder, ray generator, volumetric raymarcher, and weights---we establish a five-rung zero-symmetry ladder spanning nearly $40\times$ in size ($1.60$ orders of magnitude): \textbf{619~B} (\textbf{20.85~dB}), \textbf{997~B} (\textbf{22.40~dB}), \textbf{2,375~B} (\textbf{24.28~dB}, fitting inside one Version~36-L QR code), \textbf{7,875~B} (\textbf{28.66~dB}, smaller than one mean test PNG at 7,977~B), and \textbf{24,505~B} (\textbf{31.59~dB}, smaller than one raw $100\times100\times3$ RGB image at 30,000~B, and $195\times$ smaller by file size than Full ECCV~2020 NeRF's $800\times800$ fp32 weight-only reference). These results combine weight-tied recurrent SIRENs and ASCII-byte coordinate-descent polishing under 1\,KB, standard HashedNets with a 22-byte directional gain and mixed-radix big-integer decoding near 2.4\,KB, and untied $L=3/4$ NeuS signed-distance-field MLPs with mixed-precision I/O, tie-free base-95 rANS coding (\textbf{within 0.33\% of zero-order empirical entropy}), and back-to-front loop golf at Sub-PNG and Studio scales. We report ablations, parity checks, negative results, and a validated Gauss--Newton distortion audit revealing a $6.28\times$--$7.16\times$ cross-layer quantization imbalance.
+\end{abstract}
+
+\section{Introduction}
+Neural Radiance Fields (NeRFs)~\cite{mildenhall2020nerf} map 3D coordinates and viewing directions to volumetric density and color. Standard weight-only references store millions of uncompressed 32-bit floats: the original ECCV~2020 coarse\,+\,fine Lego model ($800\times800$) uses \textbf{4,766,752~B} (1,191,688~fp32 floats), and the single-network \texttt{tiny\_nerf} baseline ($8\times256$ ReLU, $100\times100$, no view direction) uses \textbf{1,927,184~B} (481,796~fp32 floats).
+
+Inspired by extreme code-golf neural networks such as Miles Cranmer's 154-byte NumPy MNIST classifier~\cite{cranmer2026mnist} and subsequent sub-200-byte printable-ASCII classifiers, we ask: \emph{how compact can a pure coordinate-MLP 3D NeRF be when the entire executable file is counted?} Rather than reporting quantized tensors alone while ignoring runtime libraries, we count \emph{every printable-ASCII byte} needed to render novel 3D views using only \texttt{numpy}.
+
+Early Round~2 runs exploited Lego's approximate left--right symmetry ($x \mapsto |x|$, $\mathrm{IoU} \approx 0.88$). To preserve generality for asymmetric 3D objects, our flagship campaign (Rounds~3--6) bans coordinate mirroring (\texttt{abs(} absent from every source file) and operates solely on signed $(x,y,z)$ coordinates.
+
+Our key contributions are:
+\begin{enumerate}
+  \item \textbf{Total-file zero-symmetry benchmark (\texttt{eval.py}):} Mechanically enforces printable ASCII, \texttt{numpy}-only AST imports, locked test views ($7^\circ$--$79^\circ$), and a 10~s/frame CPU cap.
+  \item \textbf{A $39.6\times$-span pure-NeRF ladder:} Across 91 scored submissions, from \textbf{619~B (20.85~dB)} to \textbf{24,505~B (31.59~dB)}---smaller than one mean test PNG at \textbf{28.66~dB} and one raw image at \textbf{31.59~dB}.
+  \item \textbf{Portable tie-free \texttt{rANS95}:} A base-95 asymmetric numeral system~\cite{duda2013ans} seeded by one scalar $\tau$ with no \texttt{argsort} tie step, coding \texttt{r6\_studio.py}'s hidden weights at \textbf{4.902~Shannon~bits/weight} (within \textbf{0.016~b/w / 0.33\%} of zero-order empirical entropy) and cutting hidden payload by \textbf{10.7\%--13.0\%} vs.\ fixed base-95 packing.
+  \item \textbf{Architecture \& representation gains:} Back-to-front NeuS~\cite{wang2021neus} compositing with an outside-SDF bias, HashedNets~\cite{chen2015compressing} + 22-byte camera gain at 2.5\,KB, and a matched-budget single-seed ablation showing $L=4, H=84$ beats $L=3, H=96$ at Studio scale.
+  \item \textbf{Validated distortion audit \& negative results:} We document rejected hypotheses and validate a cross-layer quantization imbalance ($6.28\times$--$7.16\times$ on Studio) via both direct $\pm\Delta/2$ noise injection and random-probe Gauss--Newton curvature.
+\end{enumerate}
+
+\section{Evaluation Protocol and Baselines}
+All experiments use Tiny-NeRF Lego at $100\times100$ ($f = 138.888879$~px, radius $r = 4.0311284$). The training file \texttt{data/train\_data.npz} contains 100 upper-hemisphere views (0--99); \texttt{eval.py} evaluates six held-out views (\texttt{V100}--\texttt{V105}) at elevations $7.13^\circ$--$79.00^\circ$.
+
+\paragraph{Mechanical Checks vs.\ Protocol Rules.} \texttt{eval.py} mechanically enforces: (i)~total \texttt{.py} file byte count (code + decoder + raymarcher + weights); (ii)~printable ASCII $[32,126]\cup\{10\}$ only; (iii)~AST whitelist permitting only \texttt{numpy} (no \texttt{zlib}, \texttt{bz2}, \texttt{lzma}, \texttt{base64}, \texttt{pickle}, \texttt{math}, \texttt{os}, \texttt{open}, \texttt{exec}, \texttt{eval}, or dunder attributes); and (iv)~$(100,100,3)$ finite output within 10~s/frame. By experimental protocol and source inspection, Rounds~3--6 contain zero \texttt{abs(} calls and train, quantize, and polish exclusively on \texttt{data/train\_data.npz}.
+
+\paragraph{Test-Set Reuse Disclosure.} While no gradient, scale, or byte polish ever sees \texttt{V100}--\texttt{V105}, all 91 candidate scripts were scored by \texttt{eval.py} during the campaign, and champion retention occasionally broke near-ties on those six views (e.g., keeping \texttt{r5\_s1k\_neus.py} at 22.40~dB over \texttt{r6\_s1k\_neus.py} at 22.33~dB, a 0.08~dB difference comparable to six-view variance). Architecture comparisons therefore rely on an internal 88/12 train/val split, and PSNRs below are reported to two decimals with an estimated $\sim\pm0.1$~dB six-view uncertainty caveat.
+
+\paragraph{Reference Sizes.} Held-out single-image references are \textbf{30,000~B} (raw $100\times100\times3$ uint8) and \textbf{7,977~B} (mean PNG). Both NeRF baselines---Full ECCV~2020 NeRF (\textbf{4,766,752~B}, $800\times800$) and \texttt{tiny\_nerf} (\textbf{1,927,184~B}, $100\times100$)---are \emph{size-only} fp32 weight references without matched Table~\ref{tab:ladder} PSNRs. One Version~40-L binary QR code holds \textbf{2,953~B}.
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=0.78\textwidth]{figures/pareto_frontier.png}
+  \caption{\textbf{smolNeRF rate--distortion frontier} across all 91 verified submissions evaluated by \texttt{eval.py}. Every point measures the \emph{entire} printable-ASCII Python script. The zero-symmetry ladder (red stars/line) spans 619~B (20.85~dB) to 24,505~B (31.59~dB), crossing below one standard QR code (2,953~B), one mean test PNG (7,977~B), and one raw RGB image (30,000~B). Horizontal axis is logarithmic; see companion videos for linear area comparisons.}
+  \label{fig:pareto}
+\end{figure*}
+
+\section{Methods}
+\subsection{Sub-1\,KB: Weight-Tied Recurrent SIRENs}
+Under 1\,KB, code dominates. \texttt{r3\_nosym\_20db.py} (619~B) and \texttt{r5\_s1k\_neus.py} (997~B) pack the renderer into 333--367~B and store one ASCII byte per weight ($q = b/40 - 2$). Looping one $H\times H$ matrix $L=8$ times with a fixed input skip $\mathbf{g}$ yields eight sine-activated (SIREN~\cite{sitzmann2020siren}) layers for one layer's bytes:
+\begin{equation}
+  \mathbf{g} = \sin\big((\mathbf{c} + t\mathbf{d}) W_0 \cdot 3 + \mathbf{b}_0\big), \quad
+  \mathbf{h} \leftarrow \sin(\mathbf{h} W_h + \mathbf{b}_h + \mathbf{g}).
+\end{equation}
+This gives 1,352 virtual hidden weights from 169~B at $H=13$ (619~B) and 3,528 from 441~B at $H=21$ (997~B).
+
+\paragraph{Sub-1\,KB Back-to-Front NeuS.} Unbiased sub-1\,KB NeuS~\cite{wang2021neus} initially reached 20.35~dB on validation due to empty-space fog. Adding a $+1.0$ outside-SDF bias shifts empty space toward saturation:
+\begin{equation}
+  v_k = \tanh(a_k + 1) + 1,\;\; E_k = \min(1, u/v_k),\;\; u \leftarrow v_k,
+\end{equation}
+composited back-to-front ($o \leftarrow o E_k + (1-E_k)\sigma(-b_k)$) over 32 samples. On \texttt{r5\_s1k\_neus.py}, this improved $+0.76$~dB over unbiased NeuS during training, and 3-pass ASCII byte polishing strictly on \texttt{train\_data.npz} added $+0.63$~dB, yielding \textbf{22.40~dB} on \texttt{V100}--\texttt{V105} (the remaining gap reflects longer training/schedule vs.\ the 20.35~dB probe).
+
+\paragraph{ASCII-Byte Coordinate-Descent Polish.} Greedy $\pm 1$ byte edits strictly on training views add $+0.63$ to $+0.87$~dB at zero extra bytes.
+
+\subsection{$\sim$2.5\,KB: Standard HashedNets + Camera Gain}
+\texttt{r9\_hash\_2375b.py} (\textbf{2,375~B}, \textbf{24.28~dB}; bit-exact rewrite of \texttt{r6\_hash\_2500b.py}, $-150$~B, $\max|\Delta|{=}0$) uses HashedNets~\cite{chen2015compressing}: $L=3$ virtual $40\times40$ matrices ($4{,}800$ weights, flat index $i \in \{0,\dots,LH^2-1\}$) gather from $K=1{,}036$ quantized 49-level symbols via deterministic hashing:
+\begin{equation}
+  \begin{aligned}
+    W_i &= s_{(7919i + 104729) \bmod K} \\
+        &\quad \cdot \big(2((2654435761\,i \gg 16) \mathbin{\&} 1) - 1\big).
+  \end{aligned}
+\end{equation}
+Standard hashing beat balanced partitioned hashing by $+0.20$~dB and $-36$~B code. Round~9 replaced the three unpackers with a single base-95 mixed-radix big-integer decoder and the exact NeuS identity $v{=}1{+}\exp(-5.052s)$, cutting code from 1,091~B to 943~B (1,432~B payload) with a 22-byte camera-origin gain $1 + \mathbf{c}^\top [0.0174, -0.0212, 0.0316]$. At 2,375~B, the entire file fits inside one Version~36-L QR code ($161\times161$ modules, 578~B spare under Version~40-L's 2,953~B limit).
+
+\subsection{Sub-PNG and Studio: Untied NeuS + Portable \texttt{rANS95}}
+At higher budgets, we use untied $L=3, H=50$ (Sub-PNG) and $L=4, H=85$ (Studio) sine MLPs with box slab culling ($\mathbf{b}_{\min}=[-0.68,-1.2,-0.62]$, $\mathbf{b}_{\max}=[0.68,1.2,1.06]$), 64 back-to-front NeuS steps, and a view-direction projection $\mathbf{V}$ added to the final layer.
+
+\paragraph{Mixed-Precision I/O (\texttt{mio=1}, \texttt{io=9025}).} First-layer weights $W_0$, bias $\mathbf{b}_0$, SDF readout $\mathbf{w}_s, b_s$, and RGB bias $\mathbf{b}_r$ use 9,025 levels (2 base-95 bytes/float); remaining biases, RGB projection, and $\mathbf{V}$ share the 95-level 1-byte stream, cutting QAT-to-script drift to $0.001$--$0.033$~dB.
+
+\paragraph{Tie-Free Portable \texttt{rANS95}.} Hidden weights are quantized to 49 symmetric levels during QAT with EMA and coded in base-95 ASCII using an asymmetric numeral system~\cite{duda2013ans} driven by an \emph{unnormalized} single-float Gaussian kernel $w_j(\tau) = \exp(-\tfrac{1}{2}(u_j/\tau)^2)$ on $u_j \in [-1,1]$ ($\tau=0.30$ for Studio; $\tau=0.32$ for Sub-PNG):
+\begin{equation}
+  \begin{aligned}
+    F_j &= \lfloor 4000\,w_j(\tau) \rfloor + 1, \\
+    C &= [0, \mathrm{cumsum}(F_{:-1})], \quad M = \textstyle\sum F.
+  \end{aligned}
+\end{equation}
+Removing \texttt{argsort}-based normalization eliminates symmetric-tie ambiguity and shrinks the decoder by $\sim$60~B. Across all non-center bins, the smallest distance of $4000\,w_j(\tau)$ from an integer boundary is \textbf{0.0247} on Sub-PNG (bin~18) and \textbf{0.000246} on Studio (bin~43)---far above IEEE-754 rounding error ($\sim 10^{-13}$), though strict cross-library bit-exactness of \texttt{exp} is not formally guaranteed. Full import and decode of \texttt{r6\_studio.py} takes \textbf{38--46~ms} in pure NumPy.
+
+\paragraph{Back-to-Front Loop Golf (\texttt{--drop\_mask}).} Running a single back-to-front loop over all 10,000 pixels removes scatter-masking code (154--231~B saved). Sentinel $u_0 = 2.00002$ keeps missed rays exact black (max pixel error $4\times10^{-6}$ vs.\ reference sweep).
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=0.81\textwidth]{figures/gt_comparison_grid.png}
+  \caption{\textbf{Qualitative comparison across four locked held-out test views} ($7^\circ$--$79^\circ$, nearest-neighbor $100\times100$, zero symmetry). At 619~B, the silhouette and orientation are clear; at 24,505~B (31.59~dB mean), fine bricks, bucket teeth, baseplate shading, and the red beacon match Ground Truth closely, with errors concentrated on thin high-contrast edges ($|\mathrm{GT} - 24.5\text{~KB}|\times10$, right).}
+  \label{fig:gtgrid}
+\end{figure*}
+
+\begin{table*}[t]
+  \centering
+  \small
+  \setlength{\tabcolsep}{4.5pt}
+  \caption{\textbf{Official verified ladder} (Round~3--6 zero-symmetry pure NeRFs vs.\ Round~2 symmetry milestones and size-only fp32 weight references). Total bytes cover the \emph{entire} printable-ASCII \texttt{.py} file.}
+  \label{tab:ladder}
+  \resizebox{\textwidth}{!}{%
+  \begin{tabular}{@{}l l r r r c c r r@{}}
+    \toprule
+    \textbf{Tier / Model} & \textbf{Sym.} & \textbf{Total B} & \textbf{Code B} & \textbf{Weights B} & \textbf{Mean PSNR} & \textbf{Min--Max} & \textbf{vs.\ Full*} & \textbf{vs.\ Tiny*} \\
+    \midrule
+    Full ECCV 2020 NeRF (fp32)* & none & 4,766,752 & --- & 4,766,752 & --- & --- & $1\times$ & $0.4\times$ \\
+    Original \texttt{tiny\_nerf} (fp32)* & none & 1,927,184 & --- & 1,927,184 & --- & --- & $2.5\times$ & $1\times$ \\
+    \midrule
+    \multicolumn{9}{@{}l}{\emph{Round 2 Reference Milestones (with \texttt{abs(x)} symmetry priors; excluded from zero-sym claims)}} \\
+    \texttt{r2\_ultra\_h8l9\_27.py} & hard & 487 & 347 & 140 & 20.12 dB & 18.76--22.37 & $9{,}788\times$ & $3{,}957\times$ \\
+    \texttt{r2\_hifi\_h18l8\_d40\_pol.py} & hard & 832 & 346 & 486 & 22.00 dB & 20.20--24.71 & $5{,}729\times$ & $2{,}316\times$ \\
+    \texttt{hq\_b24\_2x3\_s.py} & soft & 2,570 & 980 & 1,590 & 24.09 dB & 23.04--25.12 & $1{,}855\times$ & $750\times$ \\
+    \texttt{hq\_u42\_l3\_s.py} & soft & 7,266 & 1,170 & 6,096 & 27.39 dB & 26.70--27.97 & $656\times$ & $265\times$ \\
+    \midrule
+    \multicolumn{9}{@{}l}{\emph{Reigning Zero-Symmetry Championship Ladder (0 \texttt{abs(}, pure 3D raymarching, \texttt{eval.py} verified)}} \\
+    \textbf{\texttt{r3\_nosym\_20db.py}} ($\ge$20 dB) & \textbf{none} & \textbf{619} & 333 & 286 & \textbf{20.85 dB} & 19.64--23.51 & \textbf{7,701$\times$} & \textbf{3,113$\times$} \\
+    \textbf{\texttt{r5\_s1k\_neus.py}} ($<$1 KB) & \textbf{none} & \textbf{997} & 367 & 630 & \textbf{22.40 dB} & 20.95--24.36 & \textbf{4,781$\times$} & \textbf{1,933$\times$} \\
+    \textbf{\texttt{r9\_hash\_2375b.py}} (1 QR) & \textbf{none} & \textbf{2,375} & 943 & 1,432 & \textbf{24.28 dB} & 23.18--25.93 & \textbf{2,007$\times$} & \textbf{811$\times$} \\
+    \textbf{\texttt{r6\_subpng.py}} ($<$1 PNG) & \textbf{none} & \textbf{7,875} & 1,194 & 6,681 & \textbf{28.66 dB} & 27.85--29.17 & \textbf{605$\times$} & \textbf{245$\times$} \\
+    \textbf{\texttt{r6\_studio.py}} ($<$1 raw) & \textbf{none} & \textbf{24,505} & 1,234 & 23,271 & \textbf{31.59 dB} & 30.94--32.08 & \textbf{195$\times$} & \textbf{79$\times$} \\
+    \bottomrule
+  \end{tabular}}
+  \\[2pt]{\scriptsize *Size-only fp32 weight references (no code counted, no matched Table~\ref{tab:ladder} PSNR; Full NeRF is $800\times800$). 1 mean test PNG = 7,977~B; 1 raw image = 30,000~B.}
+\end{table*}
+
+\section{Experiments and Results}
+Table~\ref{tab:ladder} summarizes the verified ladder, and Figure~\ref{fig:pareto} plots all 91 submissions. Zero-symmetry models surpass Round~2 at $\sim$2.5\,KB ($+0.19$~dB at $-45$~B), Sub-PNG ($+1.26$~dB at $+609$~B), and Studio; under 1\,KB, removing \texttt{abs(x)} costs 20\%--27\% more bytes (619~B / 997~B vs.\ 487~B / 832~B) while raising PSNR by $+0.74$ / $+0.40$~dB.
+
+\subsection{Round 3 $\rightarrow$ Round 6 Progression}
+Table~\ref{tab:prog} tracks the four zero-symmetry rounds (gains are monotonic at Sub-PNG and Studio, and peak at R5 under 1\,KB; R3's 2,591~B slightly exceeded the later 2,550~B target).
+\begin{table}[t]
+  \centering
+  \scriptsize
+  \setlength{\tabcolsep}{3.0pt}
+  \caption{\textbf{Zero-symmetry progression (Rounds~3--6)}. Values are mean PSNR in dB (total bytes).}
+  \label{tab:prog}
+  \resizebox{\columnwidth}{!}{%
+  \begin{tabular}{@{}l c c c c@{}}
+    \toprule
+    \textbf{Round} & \textbf{$<$1\,KB} & \textbf{$\sim$2.5\,KB} & \textbf{Sub-PNG} & \textbf{Studio} \\
+    \midrule
+    R3 (Base) & 22.36 (964) & 23.00 (2,591) & 27.80 (7,790) & 31.10 (24,491) \\
+    R4 (NeuS/rANS) & --- & 23.38 (2,497) & 28.38 (7,789) & 31.20 (24,317) \\
+    R5 (Polish/EMA) & \textbf{22.40 (997)} & 23.44 (2,525) & 28.47 (7,897) & 31.41 (24,283) \\
+    R6 (Finale) & 22.33 (992) & 24.28 (2,525) & \textbf{28.66 (7,875)} & \textbf{31.59 (24,505)} \\
+    R9 (Big-int golf) & --- & \textbf{24.28 (2,375)} & --- & --- \\
+    \midrule
+    \textbf{Best vs.\ R3} & \textbf{+0.05 dB} & \textbf{+1.28 dB} & \textbf{+0.85 dB} & \textbf{+0.49 dB} \\
+    \bottomrule
+  \end{tabular}}
+\end{table}
+
+\begin{table}[t]
+  \centering
+  \small
+  \setlength{\tabcolsep}{4.0pt}
+  \caption{\textbf{Per-view held-out test PSNR (dB)} for the five reigning zero-symmetry champions across \texttt{V100}--\texttt{V105}.}
+  \label{tab:perview}
+  \resizebox{\columnwidth}{!}{%
+  \begin{tabular}{@{}l r r r r r r@{}}
+    \toprule
+    \textbf{Model} & \textbf{V100} & \textbf{V101} & \textbf{V102} & \textbf{V103} & \textbf{V104} & \textbf{V105} \\
+     & $79^\circ$ & $47^\circ$ & $47^\circ$ & $28^\circ$ & $7^\circ$ & $27^\circ$ \\
+    \midrule
+    619 B & 19.87 & 19.64 & 20.57 & 21.00 & 23.51 & 20.53 \\
+    997 B & 20.95 & 21.07 & 22.15 & 23.10 & 24.36 & 22.79 \\
+    2,375 B & 23.58 & 23.18 & 23.68 & 24.80 & 25.93 & 24.52 \\
+    7,875 B & 28.84 & 28.05 & 27.85 & 29.03 & 29.17 & 29.01 \\
+    24,505 B & \textbf{31.62} & \textbf{31.14} & \textbf{30.94} & \textbf{31.77} & \textbf{31.97} & \textbf{32.08} \\
+    \bottomrule
+  \end{tabular}}
+\end{table}
+
+\paragraph{Key Ablations.}
+\begin{itemize}
+  \item \textbf{Matched-budget depth ablation at Studio:} On one 88/12 split (single seed, no regularizers), $H=84, L=4$ beat $H=96, L=3$ by $+0.15$~dB quantized ($+0.24$~dB fp32). Scaling to $H=85, L=4$ for 70k steps produced our \textbf{31.59~dB} champion. At Sub-PNG (R5 configuration), $H=50, L=3$ beat $H=42, L=4$.
+  \item \textbf{Cumulative 2.5\,KB gain:} The $+1.28$~dB jump (R3 $\rightarrow$ R6) combines switching from FiLM-tied to standard HashedNets, adding NeuS, adding the 22-byte camera gain, and loop golf.
+  \item \textbf{Parity \& runtime:} Slice-by-slice replay of \texttt{r6\_studio.py} matches the submitted renderer within $4\times10^{-6}$ max pixel error. CPU render times on Apple M3 Max are 224~ms (619~B), 474~ms (997~B), 916~ms (2,375~B), 1,288~ms (7,875~B), and 2,683~ms (24,505~B).
+\end{itemize}
+
+\subsection{Negative Results}
+Hypotheses rejected on validation: \textbf{structured layers} (\texttt{butterfly}, \texttt{split\_surf}, \texttt{shear\_tied}, \texttt{phase\_tied}); \textbf{non-sine activations} (\texttt{WIRE}, Gaussian); \textbf{raw $L_1$ rate penalty} ($\lambda=0.002$, outlier scale blowup collapsing Sub-PNG $27.98\rightarrow25.57$~dB); \textbf{coarser uniform hidden levels} ($k=31/24$ cost $-0.41/-0.83$~dB); \textbf{\texttt{--ss2x2} jitter} ($-0.44$~dB; $N>64$ saturated); \textbf{hashed view branch} ($-0.18$~dB at $+99$~B); and \textbf{Studio/Sub-PNG regularizers} (\texttt{view\_delay}, \texttt{view\_drop}, silhouette loss: $-0.16$~dB on 88/12; post-QAT $\beta\times\mathrm{bias}$ sweeps confirmed $(1,0)$ was optimal).
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=0.68\textwidth]{figures/rans95_cascade.png}
+  \caption{\textbf{Entropy analysis of \texttt{r6\_studio.py} (24,505~B, 31.59~dB).} (a)~Histogram of all 28,900 hidden 49-level symbols overlaid with the 1-float Gaussian kernel ($\tau=0.30$). (b)~Hidden-weight-only waterfall: 115.6~KB raw fp32 (32.00~b/w) $\rightarrow$ 24.8~KB fixed $49^7<95^6$ packing (6.86~b/w) $\rightarrow$ 21.6~KB ASCII rANS95 (5.97~b/w, $-13.0\%$), plus the entire 24,505~B \texttt{.py} file (6.50~b/w across all 30,179 params including code and I/O).}
+  \label{fig:rans}
+\end{figure*}
+
+\section{Information-Theoretic Analysis}
+\paragraph{Marginal Coding Efficiency.} Comparing zero-order empirical entropy $H(S) = -\sum p_k\log_2 p_k$ against our coded rates:
+\begin{itemize}
+  \item \textbf{\texttt{r6\_studio.py}:} $H(S) = 4.886$~b/w vs.\ \textbf{4.902~b/w} physical stream rate (\textbf{+0.016~b/w, 0.33\%} overhead; ideal cross-entropy 4.891~b/w).
+  \item \textbf{\texttt{r6\_subpng.py}:} $H(S) = 4.996$~b/w vs.\ \textbf{5.013~b/w} (\textbf{+0.017~b/w, 0.34\%} overhead; ideal cross-entropy 5.003~b/w).
+\end{itemize}
+Printable ASCII carries $\log_2(95)=6.570$ bits/byte vs.\ $8.000$---a \textbf{17.9\% capacity loss} (equivalently a \textbf{21.8\% storage expansion} over ideal binary), so 23,271~B of ASCII weights carry 19,111~B of information. As a rough \emph{heuristic} (not a proven lower bound), $\sim$12k--18k visible surface elements suggest a binary representation budget of $\sim$6--13~KB ($\sim$9--17~KB in ASCII), putting \texttt{r6\_studio.py} roughly $1.9\times$--$4.1\times$ above that conjecture.
+
+\subsection{Validated Distortion Audit \& Path Below 4.89 b/w}
+To locate remaining headroom \emph{without} retraining, we first ran a squared mini-batch gradient proxy (\texttt{diag\_fisher.py}, 240 single-view 512-ray batches; \emph{not} per-ray Fisher or exact Hessian), then validated it using both (a)~direct $\pm\Delta/2$ uniform noise injection (10 MC trials/layer, $48\times512$ train rays) and (b)~random-probe Gauss--Newton curvature $\hat{H}_i$ ($240\times512$ rays, split-half $r=0.954$--$0.957$) in \texttt{diag\_r7\_validate.py}:
+\begin{itemize}
+  \item \textbf{Cross-layer imbalance confirmed:} On \texttt{r6\_studio.py}, layer~$L_0$ suffers \textbf{7.16$\times$} higher $\Delta\mathrm{MSE}$ (\textbf{6.28$\times$} $\bar{H}\Delta^2$) than $L_2$ (Sub-PNG: \textbf{2.53$\times$} / \textbf{3.03$\times$}). Rebalancing per-layer step sizes against the \emph{deployed} quantizer yields a modeled layer-only rate saving $\frac{1}{2}\log_2(\mathrm{AM}(D)/\mathrm{GM}(D))$ of \textbf{0.231--0.237~b/w} on Studio ($\sim$1,010--1,040~B before decoder overhead) and \textbf{0.067--0.084~b/w} on Sub-PNG. Total GN allocation headroom vs.\ deployed steps is \textbf{0.312~b/w} (Studio) and \textbf{0.133~b/w} (Sub-PNG).
+  \item \textbf{Variance decomposition:} Under the gradient proxy, Studio's split-half $\mathrm{Cov}(\ln F_1,\ln F_2)=0.507$ is \textbf{52.7\% within-layer} (mean 0.267; Sub-PNG is mostly between-layer: 0.213/0.599), with the final layer showing highest within-layer spread ($\sim$0.48) on both models.
+  \item \textbf{Structure checks:} Hidden matrices are nearly full-rank under SVD (effective rank \textbf{64.5--67.3/85} on Studio, \textbf{39.2--40.4/50} on Sub-PNG; 89\%--92\% energy at rank $H/2$). Adjacent signed-symbol correlations are near zero ($-0.010$ to $+0.002$), per-layer conditional entropy drops only $0.010$--$0.011$~b/w, and zeros are only 4.95\%--5.87\% (ruling out run-length masks).
+\end{itemize}
+\subsection{Empirical Entropy-Push Ablations (Rounds 7--8)}
+We tested those directions under controlled 88/12 validation on \texttt{train\_data.npz} (Studio baseline $P_0$: $H{=}85$, $L{=}4$, 30.892~dB, 24,898~B, 4.976~b/w):
+\begin{itemize}
+  \item \textbf{Round~7 (allocation \& geometry):} Halfway per-layer $k_\ell{=}67/45/41/43$ gained $+0.018$~dB ($-18$~B payload) but added $+106$~B multi-table decoder code ($+88$~B net). Splitting view direction from SDF ($-0.058$~dB, $+19$~B, $+373$~ms/fr) and coding the flatter 95-level $B$ block with shared hidden~$\tau$ ($+48$~B) both regressed.
+  \item \textbf{Round~8 (coding, rounding, RD-QAT, \& pruning):} Using newline as a 96th legal ASCII symbol (\texttt{(r\_[*...]-32)\%117}, $+6$~B) saves $\sim$35~B net for free. Post-hoc GN-aware rounding (\texttt{EC-Round}) barely moves entropy ($-63$~B at $-0.189$~dB), while bounded-scale generalized-Gaussian RD-QAT reached 4.46~b/w ($-2{,}289$~B, $-0.380$~dB). \textbf{Global GN pruning ($\hat{H}_i w_i^2$) with a parametric notched-Gaussian spike-and-slab PMF} ($\exp(-.5(u/t)^2)(1{-}\exp(-(u/g)^2))$ plus \texttt{F[24]+=b}, zero \texttt{abs(}, cutting KL 16--18$\times$ to 0.005~b/w) broke the 4.89~b/w wall cleanly: 25\% pruning hit \textbf{4.549~b/w} (23,022~B, $-1{,}876$~B, $-0.049$~dB, 0.026~dB/KB) and 40\% hit \textbf{4.008~b/w} (20,654~B, $-4{,}244$~B, $-0.489$~dB).
+  \item \textbf{Reinvestment test:} Trading 28\% sparsity for wider matrices broke roughly even---Studio $H{=}90$ (30.905~dB, 25,027~B) and Sub-PNG $H{=}53$ (28.139~dB, 7,995~B vs.\ dense $H{=}50$: 28.166~dB, 7,831~B)---and HashedNet $L{=}4$ ($-0.03$~dB matched) did not beat $L{=}3$, confirming Round~6's dense champions sit tightly on the Pareto frontier.
+\end{itemize}
+
+\section{Speculative Future Work: Full 3D Scenes}
+Extending beyond bounded objects lies outside our current pure coordinate-MLP benchmark, but two directions are promising: (i)~forward-facing scenes (e.g., LLFF) via NDC warping and disparity sampling ($\sim$40--60~B extra code, roughly 35--100~KB conjectured); and (ii)~unbounded $360^\circ$ scenes via Mip-NeRF~360 contraction, a 1--2~KB NeuS proposal MLP, and compressed 2D triplanes/TensoRF (departing from pure MLPs for higher spatial capacity).
+
+\section{Conclusion}
+Pure, zero-symmetry, printable-ASCII NeRFs can encode $100\times100$ Lego view synthesis from \textbf{619~B (20.85~dB)} to \textbf{24,505~B (31.59~dB)}---including all NumPy code, decoding, raymarching, and weights---crossing below one QR code (24.28~dB), one PNG (28.66~dB), and one raw image (31.59~dB). Controlled Round~7--8 ablations confirm our order-0 coder is within 0.33\% of empirical entropy and that GN-pruning with a notched-Gaussian spike-and-slab PMF pushes entropy down to 4.01--4.55~b/w, while reinvesting that sparsity into wider networks breaks even with Round~6's dense Pareto leaders.
+
+\appendix
+\section{Verbatim 619-Byte Zero-Symmetry Champion}
+Complete source of \texttt{submissions/r3\_nosym\_20db.py} (619~B: 333~B code + 286~B weights, 20.85~dB mean, zero symmetry):
+
+\begin{lstlisting}[style=smolpy,language=Python]
+from numpy import*
+y,x=mgrid[-50:50,-50:50]+.5
+q=r_[*rb"~jI#J#+j_3~Kra<Z[=jm\IG_#:X=]Z?`rgFIa(4G7]OGMn~@?`D4DYN]9]ZSk>jnOPYDBTPQXVUQOBPIKZb<YTdNTPX_DDKWe;D<<8eS9/VSYbn^Ye9K;TZb<aI<CZWG^@UVQflP?gP^pTIS9B}w#-D>CR,]XFS*4KI:;YbJV$S?=GYIg6Wc)SPPNC]AR1@FAVBN_IZSd<\I_ujsS7Gd?K6<FV]h:m4KK@3KBIVFK,^yEcc8`UV_BKTh_ZUNG:WhmFF<CA[FCOi<>1^Ds\XRAeXMb:<n5L"].reshape(22,13)/40-2
+def r(p,f):
+ *R,c=p[:3].T;d=array([y,-x,y*0-f]).T/f@R;o=0
+ for t in r_[5.3:2.8:32j]:
+  h=g=sin((c+d*t)@q[5:8]*3+q[4])
+  for _ in' '*8:h=sin(h@q[9:]+q[8]+g)
+  a,*b=(h@q[:4].T).T;e=exp(-a.clip(0)/4);o=o*e+(1-e)/(1+exp(b))
+ return o.T*(1+c@[.035,-.042,.13])
+\end{lstlisting}
+
+\begin{thebibliography}{9}
+\setlength{\itemsep}{1pt}
+\footnotesize
+\bibitem{mildenhall2020nerf} B.~Mildenhall, P.~P.~Srinivasan, M.~Tancik, J.~T.~Barron, R.~Ramamoorthi, and R.~Ng. NeRF: Representing scenes as neural radiance fields for view synthesis. \emph{ECCV}, 2020.
+\bibitem{sitzmann2020siren} V.~Sitzmann, J.~N.~P.~Martel, A.~W.~Bergman, D.~B.~Lindell, and G.~Wetzstein. Implicit neural representations with periodic activation functions. \emph{NeurIPS}, 2020.
+\bibitem{wang2021neus} P.~Wang, L.~Liu, Y.~Liu, C.~Theobalt, T.~Komura, and W.~Wang. NeuS: Learning neural implicit surfaces by volume rendering for multi-view reconstruction. \emph{NeurIPS}, 2021.
+\bibitem{chen2015compressing} W.~Chen, J.~T.~Wilson, S.~Tyree, K.~Q.~Weinberger, and Y.~Chen. Compressing neural networks with the hashing trick. \emph{ICML}, 2015.
+\bibitem{duda2013ans} J.~Duda. Asymmetric numeral systems: entropy coding combining speed of Huffman coding with compression rate of arithmetic coding. \emph{arXiv:1311.2540}, 2013.
+\bibitem{cranmer2026mnist} M.~Cranmer. 154-byte self-contained NumPy MNIST classifier. \url{https://x.com/MilesCranmer/status/2137236204248764563}, 2026.
+\end{thebibliography}
+
+\end{document}
